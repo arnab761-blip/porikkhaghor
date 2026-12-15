@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
   UserCircle, 
@@ -20,6 +20,9 @@ export default function Login() {
   const { signInWithGoogle, signInAsGuest, signInWithEmail, signUpWithEmail, resetPassword } = useAuth();
   const { t, language } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const rawRedirect = searchParams.get('redirect');
+  const redirectTo = rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/dashboard';
 
   // Mode: 'login' | 'register' | 'forgot'
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -65,7 +68,7 @@ export default function Login() {
       setError(null);
       setSuccess(null);
       await signInWithGoogle();
-      navigate('/dashboard');
+      navigate(redirectTo);
     } catch (err: any) {
       setError(formatAuthError(err));
       setIsLoading(false);
@@ -78,7 +81,7 @@ export default function Login() {
       setError(null);
       setSuccess(null);
       await signInAsGuest();
-      navigate('/dashboard');
+      navigate(redirectTo);
     } catch (err: any) {
       setError(language === 'bn' ? 'গেস্ট লগইনে সমস্যা হয়েছে। আবার চেষ্টা করুন।' : 'Error logging in as guest. Please try again.');
       setIsLoading(false);
@@ -96,7 +99,7 @@ export default function Login() {
       setError(null);
       setSuccess(null);
       await signInWithEmail(email, password);
-      navigate('/dashboard');
+      navigate(redirectTo);
     } catch (err: any) {
       setError(formatAuthError(err));
       setIsLoading(false);
@@ -131,7 +134,7 @@ export default function Login() {
       setError(null);
       setSuccess(null);
       await signUpWithEmail(email, password, name, phone);
-      navigate('/dashboard');
+      navigate(redirectTo);
     } catch (err: any) {
       setError(formatAuthError(err));
       setIsLoading(false);
@@ -177,6 +180,18 @@ export default function Login() {
             : t('forgotSubtitle')}
         </p>
       </div>
+
+      {/* Redirect Notice Banner */}
+      {rawRedirect && (
+        <div className="mb-5 p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/50 text-indigo-800 dark:text-indigo-200 text-xs sm:text-sm flex items-start gap-2.5">
+          <AlertCircle size={17} className="shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+          <span>
+            {language === 'bn'
+              ? 'পরীক্ষাটি শুরু করতে আপনার অ্যাকাউন্টে লগইন করুন অথবা নিচ থেকে গেস্ট হিসেবে প্রবেশ করুন।'
+              : 'Please sign in to your account or continue as a guest below to start the exam.'}
+          </span>
+        </div>
+      )}
 
       {/* Tabs for Login vs Register */}
       {authMode !== 'forgot' && (

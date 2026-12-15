@@ -430,7 +430,7 @@ export default function ExamResult() {
                   <strong className="block mb-1 text-blue-800 dark:text-blue-300">
                     {language === 'bn' ? 'ব্যাখ্যা:' : 'Explanation:'}
                   </strong>
-                  <MathText text={q.explanation} />
+                  <MathText text={q.explanation} breakOnDari />
                 </div>
               )}
 

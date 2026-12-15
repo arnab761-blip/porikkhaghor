@@ -42,7 +42,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
                         location.pathname.startsWith('/take-exam') || 
                         location.pathname.startsWith('/result') || 
                         location.pathname.startsWith('/leaderboard');
-  const isProfileActive = ['/dashboard', '/login', '/my-exams', '/my-doubts', '/teacher-doubts', '/performance', '/mistakes', '/manage-students', '/manage-packages', '/manage-resources', '/admin-settings', '/create-exam'].some(p => location.pathname.startsWith(p));
+  const isProfileActive = ['/dashboard', '/login', '/my-exams', '/my-doubts', '/teacher-doubts', '/performance', '/mistakes', '/manage-students', '/manage-packages', '/manage-resources', '/manage-banner', '/admin-settings', '/create-exam'].some(p => location.pathname.startsWith(p));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -157,6 +157,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
                   <Link to="/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="text-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded text-primary-light dark:text-primary-dark font-medium">{t('dashboard')}</Link>
                   {role === 'owner' || role === 'assistant' ? (
                     <>
+                      <Link to="/manage-banner" onClick={() => setIsMobileMenuOpen(false)} className="text-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded text-amber-600 dark:text-amber-400 font-bold">সাফল্যের সাইনবোর্ড ও ব্যানার</Link>
                       <Link to="/create-exam" onClick={() => setIsMobileMenuOpen(false)} className="text-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded text-primary-light dark:text-primary-dark font-medium">{t('createExam')}</Link>
                       <Link to="/teacher-doubts" onClick={() => setIsMobileMenuOpen(false)} className="text-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded text-primary-light dark:text-primary-dark font-medium">{t('teacherDoubts')}</Link>
                       <Link to="/manage-packages" onClick={() => setIsMobileMenuOpen(false)} className="text-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded text-primary-light dark:text-primary-dark font-medium">{t('managePackages')}</Link>

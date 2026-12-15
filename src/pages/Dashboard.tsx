@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { Link, Navigate } from 'react-router-dom';
-import { BookPlus, List, Users, BarChart3, FileText, Settings, Package, MessageSquare } from 'lucide-react';
+import { BookPlus, List, Users, BarChart3, FileText, Settings, Package, MessageSquare, Trophy } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 export default function Dashboard() {
@@ -41,6 +41,23 @@ export default function Dashboard() {
       {isTeacher ? (
         // ================= TEACHER DASHBOARD =================
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <Link to="/manage-banner" className="group bg-gradient-to-br from-amber-500/10 via-white to-white dark:from-amber-500/10 dark:via-gray-900 dark:to-gray-900 p-6 rounded-2xl shadow-sm border border-amber-200/60 dark:border-amber-500/30 hover:shadow-md transition-all hover:-translate-y-1 relative overflow-hidden">
+            <span className="absolute top-3 right-3 text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500 text-gray-950">
+              {language === 'bn' ? 'হোমপেজ ব্যানার' : 'Billboard'}
+            </span>
+            <div className="w-12 h-12 bg-amber-500/15 text-amber-500 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <Trophy size={24} />
+            </div>
+            <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-white">
+              {language === 'bn' ? 'সাফল্যের সাইনবোর্ড ও ব্যানার' : 'Success Billboard Banner'}
+            </h3>
+            <p className="text-gray-600 dark:text-gray-400 text-sm">
+              {language === 'bn' 
+                ? 'হোমপেজের শীর্ষে প্রদর্শিত মোট পরীক্ষার্থী, চান্সপ্রাপ্ত সংখ্যা, শতকরা হার ও প্রতিষ্ঠান কাস্টমাইজ করুন।' 
+                : 'Customize top achievement banner, examinees, chances count, and institution statistics.'}
+            </p>
+          </Link>
+
           <Link to="/create-exam" className="group bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 hover:shadow-md transition-all hover:-translate-y-1">
             <div className="w-12 h-12 bg-accent-light/10 text-accent-light dark:bg-accent-dark/10 dark:text-accent-dark rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
               <BookPlus size={24} />

@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { collection, getDocs, query, orderBy, doc, deleteDoc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { 
   Clock, 
   BookOpen, 
@@ -20,7 +20,10 @@ import {
   Layers,
   ChevronRight,
   Award,
-  RotateCcw
+  RotateCcw,
+  LogIn,
+  UserCircle,
+  ArrowRight
 } from 'lucide-react';
 import PaymentModal from '../components/PaymentModal';
 import { isExamUnlocked, type PackageAccessItem } from '../lib/accessControl';
@@ -40,11 +43,14 @@ interface Exam {
 }
 
 export default function ExamList() {
-  const { userData, role } = useAuth();
+  const { user, userData, role, signInAsGuest } = useAuth();
+  const navigate = useNavigate();
   const { language, toLangNumber, t } = useLanguage();
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [authPromptExam, setAuthPromptExam] = useState<Exam | null>(null);
+  const [guestLoading, setGuestLoading] = useState(false);
   
   const [packagesList, setPackagesList] = useState<PackageAccessItem[]>([]);
 
@@ -528,6 +534,97 @@ export default function ExamList() {
         isOpen={showPaymentModal} 
         onClose={() => setShowPaymentModal(false)} 
       />
+
+      {/* Login / Guest Required Modal for Unauthenticated Users */}
+      <AnimatePresence>
+        {authPromptExam && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 max-w-md w-full p-6 sm:p-8 relative"
+            >
+              <button
+                onClick={() => setAuthPromptExam(null)}
+                className="absolute top-4 right-4 p-2 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-5">
+                <LogIn size={30} />
+              </div>
+
+              <h3 className="text-xl sm:text-2xl font-bold text-center text-gray-900 dark:text-white mb-2">
+                {language === 'bn' ? 'পরীক্ষা দেওয়ার জন্য লগইন প্রয়োজন' : 'Login Required to Take Exam'}
+              </h3>
+
+              <div className="text-center mb-4">
+                <span className="inline-block px-3 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-300 line-clamp-1">
+                  {authPromptExam.title}
+                </span>
+              </div>
+
+              <p className="text-sm text-gray-600 dark:text-gray-400 text-center leading-relaxed mb-6">
+                {language === 'bn'
+                  ? 'পরীক্ষায় অংশগ্রহণ করতে এবং আপনার ফলাফল ও মেধাতালিকা সংরক্ষণ করতে অনুগ্রহ করে লগইন করুন অথবা গেস্ট হিসেবে প্রবেশ করুন।'
+                  : 'Please sign in to your account or continue as a guest to take this exam and save your results.'}
+              </p>
+
+              <div className="space-y-3">
+                <button
+                  onClick={() => {
+                    const targetExamId = authPromptExam.id;
+                    setAuthPromptExam(null);
+                    navigate(`/login?redirect=${encodeURIComponent(`/take-exam/${targetExamId}`)}`);
+                  }}
+                  className="w-full py-3.5 px-4 bg-primary-light hover:bg-primary-dark text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all text-sm"
+                >
+                  <LogIn size={18} />
+                  {language === 'bn' ? 'লগইন সেকশনে যান' : 'Go to Login Page'}
+                  <ArrowRight size={16} />
+                </button>
+
+                <button
+                  disabled={guestLoading}
+                  onClick={async () => {
+                    try {
+                      setGuestLoading(true);
+                      const targetExam = authPromptExam;
+                      await signInAsGuest();
+                      setAuthPromptExam(null);
+                      if (targetExam.isPaid) {
+                        setShowPaymentModal(true);
+                      } else {
+                        navigate(`/take-exam/${targetExam.id}`);
+                      }
+                    } catch (err) {
+                      console.error('Guest sign-in failed:', err);
+                    } finally {
+                      setGuestLoading(false);
+                    }
+                  }}
+                  className="w-full py-3 px-4 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all text-sm disabled:opacity-60"
+                >
+                  <UserCircle size={18} />
+                  {guestLoading
+                    ? (language === 'bn' ? 'প্রবেশ করা হচ্ছে...' : 'Signing in as Guest...')
+                    : (language === 'bn' ? 'গেস্ট হিসেবে প্রবেশ করুন' : 'Continue as Guest')}
+                </button>
+
+                <button
+                  onClick={() => setAuthPromptExam(null)}
+                  className="w-full py-2 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                >
+                  {language === 'bn' ? 'বাতিল করুন' : 'Cancel'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 
@@ -635,7 +732,19 @@ export default function ExamList() {
 
         {/* Action Button */}
         <div className="mt-auto">
-          {isLocked ? (
+          {!user ? (
+            <button
+              onClick={() => setAuthPromptExam(exam)}
+              className={`w-full py-3 rounded-2xl font-bold flex items-center justify-center gap-2 shadow-sm transition-all group-hover:shadow-md ${
+                exam.isPaid
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                  : 'bg-primary-light hover:bg-primary-dark text-white'
+              }`}
+            >
+              {exam.isPaid ? <Lock size={18} /> : <PlayCircle size={18} />}
+              {exam.isPaid ? t('unlock') : t('startExam')}
+            </button>
+          ) : isLocked ? (
             <button
               onClick={() => setShowPaymentModal(true)}
               className="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-sm transition-all"

@@ -4,7 +4,7 @@ import { doc, getDoc, collection, getDocs, addDoc, serverTimestamp } from 'fireb
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, LayoutGrid, X, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Clock, LayoutGrid, X, AlertCircle, CheckCircle2, AlertTriangle, LogIn, UserCircle, ArrowRight, ArrowLeft } from 'lucide-react';
 import { ADMISSION_PRESETS, isSubjectAllowed } from '../lib/admissionRules';
 import { MathText } from '../components/MathText';
 import { getCorrectAnswerIndex } from '../lib/questionUtils';
@@ -62,7 +62,8 @@ interface ExamData {
 export default function TakeExam() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, userData, role, loading: authLoading } = useAuth();
+  const { user, userData, role, loading: authLoading, signInAsGuest } = useAuth();
+  const [guestLoading, setGuestLoading] = useState(false);
   const { t, language, toLangNumber } = useLanguage();
   
   const [exam, setExam] = useState<ExamData | null>(null);
@@ -92,6 +93,10 @@ export default function TakeExam() {
   // Fetch Exam
   useEffect(() => {
     if (!id || authLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
     
     const fetchExam = async () => {
       try {
@@ -224,7 +229,7 @@ export default function TakeExam() {
     };
     
     fetchExam();
-  }, [id, navigate, userData, role, authLoading, language]);
+  }, [id, user, navigate, userData, role, authLoading, language]);
 
   // Timer
   useEffect(() => {
@@ -483,7 +488,62 @@ export default function TakeExam() {
     }
   };
 
-  if (loading) return <div className="p-8 text-center">{t('loading')}</div>;
+  if (authLoading || loading) return <div className="p-8 text-center">{t('loading')}</div>;
+
+  if (!user) {
+    return (
+      <div className="max-w-md mx-auto my-12 bg-white dark:bg-gray-900 p-6 sm:p-8 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-800 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-5">
+          <LogIn size={30} />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+          {language === 'bn' ? 'পরীক্ষা দেওয়ার জন্য লগইন প্রয়োজন' : 'Login Required to Take Exam'}
+        </h2>
+        <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-6">
+          {language === 'bn'
+            ? 'এই পরীক্ষায় অংশগ্রহণ করতে এবং আপনার ফলাফল সংরক্ষণ করতে অনুগ্রহ করে লগইন করুন অথবা গেস্ট হিসেবে প্রবেশ করুন।'
+            : 'Please sign in to your account or continue as a guest to take this exam and save your results.'}
+        </p>
+        <div className="space-y-3">
+          <button
+            onClick={() => navigate(`/login?redirect=${encodeURIComponent(`/take-exam/${id}`)}`)}
+            className="w-full py-3.5 px-4 bg-primary-light hover:bg-primary-dark text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all text-sm"
+          >
+            <LogIn size={18} />
+            {language === 'bn' ? 'লগইন সেকশনে যান' : 'Go to Login Page'}
+            <ArrowRight size={16} />
+          </button>
+          <button
+            disabled={guestLoading}
+            onClick={async () => {
+              try {
+                setGuestLoading(true);
+                await signInAsGuest();
+              } catch (err) {
+                console.error('Guest sign-in failed:', err);
+              } finally {
+                setGuestLoading(false);
+              }
+            }}
+            className="w-full py-3 px-4 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all text-sm disabled:opacity-60"
+          >
+            <UserCircle size={18} />
+            {guestLoading
+              ? (language === 'bn' ? 'প্রবেশ করা হচ্ছে...' : 'Signing in as Guest...')
+              : (language === 'bn' ? 'গেস্ট হিসেবে প্রবেশ করুন' : 'Continue as Guest')}
+          </button>
+          <button
+            onClick={() => navigate('/exams')}
+            className="w-full py-2 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft size={14} />
+            {language === 'bn' ? 'পরীক্ষাসমূহে ফিরে যান' : 'Back to Exams'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!exam) return null;
 
   const formatTime = (seconds: number) => {

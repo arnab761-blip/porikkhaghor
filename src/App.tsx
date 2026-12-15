@@ -38,6 +38,7 @@ import Leaderboard from './pages/Leaderboard';
 import MyDoubts from './pages/MyDoubts';
 import TeacherDoubts from './pages/TeacherDoubts';
 import UserGuide from './pages/UserGuide';
+import ManageSuccessBanner from './pages/ManageSuccessBanner';
 
 // Wrapper for AnimatePresence to work with routes
 function AnimatedRoutes() {
@@ -61,6 +62,7 @@ function AnimatedRoutes() {
         <Route path="/manage-resources" element={<ManageResources />} />
         <Route path="/manage-packages" element={<ManagePackages />} />
         <Route path="/manage-students" element={<ManageStudents />} />
+        <Route path="/manage-banner" element={<ManageSuccessBanner />} />
         <Route path="/admin-settings" element={<AdminSettings />} />
         <Route path="/performance" element={<Performance />} />
         <Route path="/courses" element={<Packages />} />

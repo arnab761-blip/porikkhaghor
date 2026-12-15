@@ -6,7 +6,7 @@ import { collection, addDoc, getDocs, serverTimestamp } from 'firebase/firestore
 import { db } from '../lib/firebase';
 import { useNavigate } from 'react-router-dom';
 import { ADMISSION_PRESETS } from '../lib/admissionRules';
-import { MathText } from '../components/MathText';
+import { MathText, formatDariLineBreaks } from '../components/MathText';
 import { SymbolToolbar } from '../components/SymbolToolbar';
 import { getCorrectAnswerIndex } from '../lib/questionUtils';
 
@@ -174,6 +174,7 @@ export default function CreateExam() {
         const rawExp = getRowValue(row, [
           'Explanation', 'ব্যাখ্যা', 'Explain', 'Solution', 'সমাধান'
         ]);
+        const formattedExp = rawExp ? formatDariLineBreaks(rawExp) : '';
 
         const rawTags = getRowValue(row, [
           'Tags', 'ট্যাগ', 'Tag'
@@ -192,10 +193,10 @@ export default function CreateExam() {
           correctAnswer: getCorrectAnswerIndex({
             correctAnswer: rawAns,
             options: resolvedOptions,
-            explanation: rawExp,
+            explanation: formattedExp,
             text: rawText
           }),
-          explanation: rawExp,
+          explanation: formattedExp,
           tags: rawTags,
           subject: rawSubj
         };
@@ -1486,7 +1487,7 @@ export default function CreateExam() {
                 />
                 {q.explanation && (q.explanation.includes('$') || q.explanation.includes('\\')) && (
                   <div className="p-2 bg-blue-50/50 dark:bg-blue-950/20 rounded-lg border border-blue-100 dark:border-blue-900/40 text-xs mt-1">
-                    <MathText text={q.explanation} />
+                    <MathText text={q.explanation} breakOnDari />
                   </div>
                 )}
               </div>

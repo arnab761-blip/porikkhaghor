@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { collection, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useLanguage } from '../context/LanguageContext';
+import SuccessBanner from '../components/banner/SuccessBanner';
 
 export default function Home() {
   const { user } = useAuth();
@@ -44,9 +45,12 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="flex flex-col gap-16 md:gap-24">
+    <div className="flex flex-col gap-6 md:gap-10">
+      {/* Top Grand Success Showcase Billboard */}
+      <SuccessBanner />
+
       {/* Hero Section */}
-      <section className="relative pt-10 pb-20 md:pt-20 md:pb-32 overflow-hidden">
+      <section className="relative pt-2 pb-14 md:pt-4 md:pb-24 overflow-hidden">
         {/* Background blobs */}
         <div className="absolute top-0 -left-10 w-72 h-72 bg-primary-light/10 dark:bg-primary-dark/10 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
         <div className="absolute top-0 -right-10 w-72 h-72 bg-accent-light/10 dark:bg-accent-dark/10 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>

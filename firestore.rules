@@ -1,0 +1,393 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches Firebase Auth UID)
+    // Fields:
+    //   - name: string (required, 1..150 chars)
+    //   - email: string | null (optional, <= 254 chars)
+    //   - phone: string | null (optional, <= 30 chars)
+    //   - role: string (optional, 'student' | 'assistant' | 'owner')
+    //   - isAnonymous: bool (optional)
+    //   - createdAt: timestamp (required, immutable)
+    //   - unlockedExams: list (optional, <= 500 items, admin-only write)
+    //   - unlockedPackages: list (optional, <= 200 items, admin-only write)
+    //   - unlockedResources: list (optional, <= 500 items, admin-only write)
+    //   - hasPaidAccess: bool (optional, admin-only write)
+    //
+    // Collection: exams
+    // Document ID: {examId}
+    // Fields:
+    //   - title: string (required, 1..300 chars)
+    //   - category: string (required, 1..150 chars)
+    //   - subCategory: string (optional, <= 150 chars)
+    //   - timeLimit: number (required, >= 0)
+    //   - marksPerQuestion: number (required, > 0)
+    //   - negativeMarking: number (required, >= 0)
+    //   - admissionPattern: string (optional, <= 100 chars)
+    //   - isPaid: bool (required)
+    //   - hasSections: bool (optional)
+    //   - compulsorySubjects: list (optional, <= 50 items)
+    //   - simpleOptionalSubjects: list (optional, <= 50 items)
+    //   - optionalSelectionCount: number (optional, >= 0)
+    //   - groupRules: list | map (optional)
+    //   - optionalRules: list | map (optional)
+    //   - totalQuestions: number (required, >= 0)
+    //   - createdAt: timestamp (required, immutable)
+    //   - questions: list (required, <= 500 items)
+    //
+    // Collection: packages
+    // Document ID: {packageId}
+    // Fields:
+    //   - title: string (required, 1..300 chars)
+    //   - description: string (optional, <= 3000 chars)
+    //   - price: number (required, >= 0)
+    //   - imageUrl: string (optional, <= 2000 chars)
+    //   - features: list (required, <= 50 items)
+    //   - includedExams: list (optional, <= 300 items)
+    //   - includedResources: list (optional, <= 300 items)
+    //   - createdAt: timestamp (optional, immutable)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: resources
+    // Document ID: {resourceId}
+    // Fields:
+    //   - title: string (required, 1..300 chars)
+    //   - category: string (optional, <= 150 chars)
+    //   - url: string (required, 1..2000 chars, http/https URL)
+    //   - type: string (required, 1..50 chars)
+    //   - isPaid: bool (required)
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // Collection: settings
+    // Document ID: {settingId} ('adminProfile' | 'successBanner')
+    // Fields: dynamic configuration fields managed by admins (<= 50 keys)
+    //
+    // Collection: results
+    // Document ID: {resultId}
+    // Fields:
+    //   - examId: string (required, 1..150 chars)
+    //   - examTitle: string (required, 1..300 chars)
+    //   - userId: string (required, matches auth.uid on create)
+    //   - userName: string (required, 1..150 chars)
+    //   - userEmail: string (optional, <= 254 chars)
+    //   - answers: map (required, <= 500 keys)
+    //   - negativeMarking: number (required, >= 0)
+    //   - marksPerQuestion: number (required, > 0)
+    //   - activeQuestionIndices: list (optional, <= 500 items)
+    //   - activeQuestionIds: list (optional, <= 500 items)
+    //   - totalExamQuestions: number (required, >= 0)
+    //   - stats: map (required)
+    //   - submittedAt: timestamp (required, immutable)
+    //
+    // Collection: doubts
+    // Document ID: {doubtId}
+    // Fields:
+    //   - examId: string (required, 1..150 chars)
+    //   - questionIndex: number (required, >= 0)
+    //   - examTitle: string (optional, <= 300 chars)
+    //   - questionText: string (optional, <= 5000 chars)
+    //   - userId: string (required, matches auth.uid on create, immutable)
+    //   - userName: string (required, 1..150 chars)
+    //   - userRole: string (optional, 'student' | 'assistant' | 'owner')
+    //   - text: string (required, 1..3000 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // Collection: notifications
+    // Document ID: {notificationId}
+    // Fields:
+    //   - userId: string (optional, target student UID)
+    //   - forTeacher: bool (optional, true when notifying teachers)
+    //   - title: string (required, 1..300 chars)
+    //   - message: string (required, 1..1000 chars)
+    //   - examId: string (required, 1..150 chars)
+    //   - questionIndex: number (required, >= 0)
+    //   - read: bool (required)
+    //   - replyText: string (optional, <= 3000 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['owner', 'assistant']) ||
+        request.auth.token.email == 'geminioperator5@gmail.com'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == null ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 2000 &&
+             (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['name']) &&
+             hasOnlyAllowedFields([
+               'name', 'email', 'phone', 'role', 'isAnonymous', 'createdAt',
+               'unlockedExams', 'unlockedPackages', 'unlockedResources', 'hasPaidAccess'
+             ]) &&
+             validStringLength('name', 1, 150) &&
+             isValidOptionalString('email', 0, 254) &&
+             isValidOptionalString('phone', 0, 30) &&
+             (!('role' in data) || data.role in ['student', 'assistant', 'owner']) &&
+             (!('isAnonymous' in data) || data.isAnonymous is bool) &&
+             (!('hasPaidAccess' in data) || data.hasPaidAccess is bool) &&
+             (!('unlockedExams' in data) || isValidList(data.unlockedExams, 500)) &&
+             (!('unlockedPackages' in data) || isValidList(data.unlockedPackages, 200)) &&
+             (!('unlockedResources' in data) || isValidList(data.unlockedResources, 500));
+    }
+
+    function isValidExam(data) {
+      return hasRequiredFields(['title', 'category', 'timeLimit', 'marksPerQuestion', 'negativeMarking', 'isPaid', 'totalQuestions', 'questions']) &&
+             validStringLength('title', 1, 300) &&
+             validStringLength('category', 1, 150) &&
+             isValidOptionalString('subCategory', 0, 150) &&
+             isValidOptionalString('admissionPattern', 0, 100) &&
+             data.timeLimit is number && data.timeLimit >= 0 &&
+             data.marksPerQuestion is number && data.marksPerQuestion > 0 &&
+             data.negativeMarking is number && data.negativeMarking >= 0 &&
+             data.isPaid is bool &&
+             data.totalQuestions is number && data.totalQuestions >= 0 &&
+             isValidList(data.questions, 500) &&
+             (!('hasSections' in data) || data.hasSections is bool) &&
+             (!('compulsorySubjects' in data) || isValidList(data.compulsorySubjects, 50)) &&
+             (!('simpleOptionalSubjects' in data) || isValidList(data.simpleOptionalSubjects, 50)) &&
+             (!('optionalSelectionCount' in data) || (data.optionalSelectionCount is number && data.optionalSelectionCount >= 0));
+    }
+
+    function isValidPackage(data) {
+      return hasRequiredFields(['title', 'price', 'features']) &&
+             hasOnlyAllowedFields([
+               'title', 'description', 'price', 'imageUrl', 'features',
+               'includedExams', 'includedResources', 'createdAt', 'updatedAt'
+             ]) &&
+             validStringLength('title', 1, 300) &&
+             isValidOptionalString('description', 0, 3000) &&
+             isValidOptionalString('imageUrl', 0, 2000) &&
+             data.price is number && data.price >= 0 &&
+             isValidList(data.features, 50) &&
+             (!('includedExams' in data) || isValidList(data.includedExams, 300)) &&
+             (!('includedResources' in data) || isValidList(data.includedResources, 300));
+    }
+
+    function isValidResource(data) {
+      return hasRequiredFields(['title', 'url', 'type', 'isPaid']) &&
+             hasOnlyAllowedFields(['title', 'category', 'url', 'type', 'isPaid', 'createdAt']) &&
+             validStringLength('title', 1, 300) &&
+             isValidOptionalString('category', 0, 150) &&
+             isValidUrl(data.url) &&
+             validStringLength('type', 1, 50) &&
+             data.isPaid is bool;
+    }
+
+    function isValidResult(data) {
+      return hasRequiredFields(['examId', 'examTitle', 'userId', 'userName', 'answers', 'negativeMarking', 'marksPerQuestion', 'totalExamQuestions', 'stats']) &&
+             hasOnlyAllowedFields([
+               'examId', 'examTitle', 'userId', 'userName', 'userEmail',
+               'answers', 'negativeMarking', 'marksPerQuestion',
+               'activeQuestionIndices', 'activeQuestionIds',
+               'totalExamQuestions', 'stats', 'submittedAt'
+             ]) &&
+             validStringLength('examId', 1, 150) &&
+             validStringLength('examTitle', 1, 300) &&
+             validStringLength('userId', 1, 150) &&
+             validStringLength('userName', 1, 150) &&
+             isValidOptionalString('userEmail', 0, 254) &&
+             data.answers is map && data.answers.keys().size() <= 500 &&
+             data.negativeMarking is number && data.negativeMarking >= 0 &&
+             data.marksPerQuestion is number && data.marksPerQuestion > 0 &&
+             data.totalExamQuestions is number && data.totalExamQuestions >= 0 &&
+             data.stats is map && data.stats.keys().size() <= 20 &&
+             (!('activeQuestionIndices' in data) || isValidList(data.activeQuestionIndices, 500)) &&
+             (!('activeQuestionIds' in data) || isValidList(data.activeQuestionIds, 500));
+    }
+
+    function isValidDoubt(data) {
+      return hasRequiredFields(['examId', 'questionIndex', 'userId', 'userName', 'text']) &&
+             hasOnlyAllowedFields([
+               'examId', 'questionIndex', 'examTitle', 'questionText',
+               'userId', 'userName', 'userRole', 'text', 'createdAt'
+             ]) &&
+             validStringLength('examId', 1, 150) &&
+             data.questionIndex is number && data.questionIndex >= 0 &&
+             isValidOptionalString('examTitle', 0, 300) &&
+             isValidOptionalString('questionText', 0, 5000) &&
+             validStringLength('userId', 1, 150) &&
+             validStringLength('userName', 1, 150) &&
+             (!('userRole' in data) || data.userRole in ['student', 'assistant', 'owner']) &&
+             validStringLength('text', 1, 3000);
+    }
+
+    function isValidNotification(data) {
+      return hasRequiredFields(['title', 'message', 'examId', 'questionIndex', 'read']) &&
+             hasOnlyAllowedFields([
+               'userId', 'forTeacher', 'title', 'message',
+               'examId', 'questionIndex', 'read', 'replyText', 'createdAt'
+             ]) &&
+             isValidOptionalString('userId', 1, 150) &&
+             (!('forTeacher' in data) || data.forTeacher is bool) &&
+             validStringLength('title', 1, 300) &&
+             validStringLength('message', 1, 1000) &&
+             validStringLength('examId', 1, 150) &&
+             data.questionIndex is number && data.questionIndex >= 0 &&
+             data.read is bool &&
+             isValidOptionalString('replyText', 0, 3000);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Publicly readable exams (browsed on /, /exams, /courses, /leaderboard/:id)
+    match /exams/{examId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidExam(request.resource.data);
+      allow update: if isAdmin() && isValidExam(request.resource.data) && areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Publicly readable packages (browsed on /exams, /courses, /resources)
+    match /packages/{packageId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidPackage(request.resource.data);
+      allow update: if isAdmin() && isValidPackage(request.resource.data) && areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Publicly readable resources (browsed on /, /courses, /resources)
+    match /resources/{resourceId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidResource(request.resource.data);
+      allow update: if isAdmin() && isValidResource(request.resource.data) && areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Publicly readable site settings (adminProfile and successBanner)
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.keys().size() <= 50;
+      allow delete: if isAdmin();
+    }
+
+    // Private user profiles (PII protected: owner or admin only for get; admin only for list)
+    match /users/{userId} {
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() &&
+                       isOwner(userId) &&
+                       isValidUser(request.resource.data) &&
+                       (!('role' in request.resource.data) ||
+                        request.resource.data.role == 'student' ||
+                        request.auth.token.email == 'geminioperator5@gmail.com');
+      allow update: if isSignedIn() &&
+                       isValidUser(request.resource.data) &&
+                       (isAdmin() || (
+                         isOwner(userId) &&
+                         (!('role' in request.resource.data) ||
+                          request.resource.data.role == resource.data.role ||
+                          request.auth.token.email == 'geminioperator5@gmail.com') &&
+                         areImmutableFieldsUnchanged(['createdAt', 'hasPaidAccess', 'unlockedExams', 'unlockedPackages', 'unlockedResources'])
+                       ));
+      allow delete: if isAdmin();
+    }
+
+    // Exam results (publicly readable for /result/:resultId and /leaderboard/:examId)
+    match /results/{resultId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+                       request.resource.data.userId == request.auth.uid &&
+                       isValidResult(request.resource.data);
+      allow update: if isAdmin() && isValidResult(request.resource.data) && areImmutableFieldsUnchanged(['userId', 'submittedAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Question doubts & discussions (authenticated users can read and post)
+    match /doubts/{doubtId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       request.resource.data.userId == request.auth.uid &&
+                       isValidDoubt(request.resource.data) &&
+                       (isAdmin() || !('userRole' in request.resource.data) || request.resource.data.userRole == 'student');
+      allow update: if isSignedIn() &&
+                       (isAdmin() || resource.data.userId == request.auth.uid) &&
+                       isValidDoubt(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['userId', 'examId', 'questionIndex', 'createdAt']) &&
+                       (isAdmin() || !('userRole' in request.resource.data) || request.resource.data.userRole == resource.data.userRole);
+      allow delete: if isAdmin();
+    }
+
+    // Notifications (scoped to recipient userId or admins)
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidNotification(request.resource.data) &&
+                       (isAdmin() || (request.resource.data.forTeacher == true && !('userId' in request.resource.data)));
+      allow update: if isSignedIn() &&
+                       isValidNotification(request.resource.data) &&
+                       (isAdmin() || (
+                         resource.data.userId == request.auth.uid &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+                       ));
+      allow delete: if isAdmin();
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

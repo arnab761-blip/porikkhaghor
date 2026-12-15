@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { doc, getDoc, setDoc, collection, query, where, getDocs, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
-import { Settings, Save, AlertCircle, UserPlus } from 'lucide-react';
+import { Settings, Save, AlertCircle, UserPlus, Trophy, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export default function AdminSettings() {
   const { role } = useAuth();
@@ -104,6 +105,30 @@ export default function AdminSettings() {
       <h1 className="text-3xl font-heading font-bold mb-8 flex items-center gap-3 text-gray-900 dark:text-white">
         <Settings className="text-primary-light dark:text-primary-dark" size={32} /> অ্যাডমিন সেটিংস
       </h1>
+
+      {/* Success Banner Management Shortcut */}
+      <Link 
+        to="/manage-banner"
+        className="mb-8 p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-amber-500/5 border border-amber-300/80 dark:border-amber-500/40 flex items-center justify-between gap-4 group hover:shadow-md transition-all"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500 text-gray-950 flex items-center justify-center font-bold shrink-0 group-hover:scale-105 transition-transform">
+            <Trophy size={24} />
+          </div>
+          <div>
+            <div className="font-bold text-gray-900 dark:text-white text-base group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors flex items-center gap-2">
+              <span>সাফল্যের সাইনবোর্ড ও ব্যানার কাস্টমাইজ করুন</span>
+              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400 text-gray-950">
+                শীর্ষ ব্যানার
+              </span>
+            </div>
+            <div className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+              মোট কতজন পরীক্ষা দিয়েছে, কতজন চান্স পেয়েছে এবং প্রতিষ্ঠানভিত্তিক তালিকা পরিচালনা করতে ক্লিক করুন।
+            </div>
+          </div>
+        </div>
+        <ArrowRight size={20} className="text-amber-600 dark:text-amber-400 group-hover:translate-x-1.5 transition-transform shrink-0" />
+      </Link>
       
       <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-8">
         <p className="text-gray-600 dark:text-gray-400 mb-8">

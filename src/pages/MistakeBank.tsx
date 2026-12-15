@@ -542,7 +542,7 @@ export default function MistakeBank() {
                                     💡 {language === 'bn' ? 'ব্যাখ্যা:' : 'Explanation:'}
                                   </strong>
                                   <div className="leading-relaxed">
-                                    <MathText text={m.explanation} />
+                                    <MathText text={m.explanation} breakOnDari />
                                   </div>
                                 </div>
                               )}

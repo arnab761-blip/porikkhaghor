@@ -5,6 +5,7 @@ interface MathTextProps {
   text?: string | number | null;
   className?: string;
   inline?: boolean;
+  breakOnDari?: boolean;
 }
 
 // Regex matching math delimiters:
@@ -40,7 +41,7 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
-export const MathText: React.FC<MathTextProps> = ({ text, className = '', inline = false }) => {
+export const MathText: React.FC<MathTextProps> = ({ text, className = '', inline = false, breakOnDari = false }) => {
   const renderedContent = useMemo(() => {
     if (text === null || text === undefined) return null;
     const str = String(text);
@@ -104,8 +105,10 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '', inline
           );
         }
 
-        // Plain text segment: preserve newlines
-        return renderPlainTextWithNewlines(part, index);
+        // Plain text segment: preserve newlines (and optionally break after Bengali dari '।')
+        const hasMoreContent = parts.slice(index + 1).some((p) => Boolean(p && p.trim().length > 0));
+        const formattedPart = breakOnDari ? formatDariLineBreaks(part, hasMoreContent) : part;
+        return renderPlainTextWithNewlines(formattedPart, index);
       });
     }
 
@@ -129,8 +132,9 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '', inline
     }
 
     // Case 3: Regular text (handles newlines)
-    return renderPlainTextWithNewlines(str, 0);
-  }, [text]);
+    const formattedStr = breakOnDari ? formatDariLineBreaks(str, false) : str;
+    return renderPlainTextWithNewlines(formattedStr, 0);
+  }, [text, breakOnDari]);
 
   if (renderedContent === null) return null;
 
@@ -138,6 +142,15 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '', inline
 
   return <Wrapper className={`math-content ${className}`}>{renderedContent}</Wrapper>;
 };
+
+export function formatDariLineBreaks(text: string, hasMoreContentAfter = false): string {
+  // Insert a newline after Bengali dari ('।') when followed by more text on the same line.
+  let formatted = text.replace(/।[^\S\r\n]*(?=\S)/g, '।\n');
+  if (hasMoreContentAfter) {
+    formatted = formatted.replace(/।[^\S\r\n]*$/, '।\n');
+  }
+  return formatted;
+}
 
 function renderPlainTextWithNewlines(text: string, keyPrefix: number | string) {
   if (!text.includes('\n')) {

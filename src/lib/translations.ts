@@ -23,6 +23,7 @@ export const translations = {
     performance: 'পারফরম্যান্স',
     adminSettings: 'এডমিন সেটিংস',
     manageResources: 'রিসোর্স পরিচালনা',
+    manageBanner: 'সাফল্যের সাইনবোর্ড ও ব্যানার',
 
     // Common
     search: 'সার্চ করুন...',
@@ -264,6 +265,7 @@ export const translations = {
     performance: 'Performance',
     adminSettings: 'Admin Settings',
     manageResources: 'Manage Resources',
+    manageBanner: 'Success Billboard Banner',
 
     // Common
     search: 'Search...',
